@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: Hydra Dashboards
+    orgId: 1
+    folder: Hydra
+    type: file
+    disableDeletion: false
+    editable: true
+    options:
+      path: /var/lib/grafana/dashboards

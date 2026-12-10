@@ -1,0 +1,90 @@
+{
+  "uid": "hydra-overview",
+  "title": "Hydra 监控总览 (Host / Docker / 探针自证)",
+  "tags": ["hydra", "host", "docker", "agent"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "hydra-vm" },
+        "query": "label_values(hydra_agent_up, host)",
+        "includeAll": true,
+        "allValue": ".*",
+        "refresh": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "宿主机 CPU 使用率 (%)",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "hydra-vm" },
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 } },
+      "targets": [
+        { "expr": "hydra_host_cpu_usage_percent{host=~\"$host\"}", "legendFormat": "{{host}}" }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "宿主机内存使用率 (%)",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "hydra-vm" },
+      "fieldConfig": { "defaults": { "unit": "percent", "min": 0, "max": 100 } },
+      "targets": [
+        { "expr": "hydra_host_memory_used_percent{host=~\"$host\"}", "legendFormat": "{{host}}" }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Docker 容器内存使用 (MB)",
+      "gridPos": { "x": 0, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "hydra-vm" },
+      "fieldConfig": { "defaults": { "unit": "decmbytes" } },
+      "targets": [
+        { "expr": "container_memory_working_set_bytes{host=~\"$host\"} / 1024 / 1024", "legendFormat": "{{host}} / {{container}}" }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Docker 容器 CPU 使用率 (%)",
+      "gridPos": { "x": 12, "y": 8, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "hydra-vm" },
+      "fieldConfig": { "defaults": { "unit": "percent" } },
+      "targets": [
+        { "expr": "hydra_container_cpu_usage_percent{host=~\"$host\"}", "legendFormat": "{{host}} / {{container}}" }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "【探针自证】Agent 自身内存占用 (MB)",
+      "gridPos": { "x": 0, "y": 16, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "hydra-vm" },
+      "fieldConfig": { "defaults": { "unit": "decmbytes" } },
+      "targets": [
+        { "expr": "hydra_agent_self_memory_rss_bytes{host=~\"$host\"} / 1024 / 1024", "legendFormat": "{{host}} ({{agent_id}})" }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "【探针自证】Agent 自身 CPU (%) 与降级状态",
+      "gridPos": { "x": 12, "y": 16, "w": 12, "h": 8 },
+      "datasource": { "type": "prometheus", "uid": "hydra-vm" },
+      "targets": [
+        { "expr": "hydra_agent_self_cpu_percent{host=~\"$host\"}", "legendFormat": "CPU% {{host}}" },
+        { "expr": "hydra_agent_degraded{host=~\"$host\"}", "legendFormat": "Degraded(0/1/2) {{host}}" }
+      ]
+    }
+  ]
+}
