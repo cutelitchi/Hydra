@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hydra 监控探针管控中心</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #12192e;
+      --panel-2: #18223d;
+      --border: #253359;
+      --text: #e6edf7;
+      --muted: #93a4c7;
+      --primary: #3b82f6;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #8b5cf6;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 28px;
+      background: rgba(18, 25, 46, 0.92);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      backdrop-filter: blur(10px);
+      z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: 0.3px; }
+    .ver-pill {
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(59, 130, 246, 0.18);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.35);
+      cursor: pointer;
+    }
+    nav { display: flex; gap: 8px; }
+    .tab-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    .tab-btn.active {
+      background: var(--panel-2);
+      color: var(--text);
+      border-color: var(--border);
+    }
+    main { max-width: 1240px; margin: 24px auto; padding: 0 24px 48px; }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .stat-card .label { font-size: 12px; color: var(--muted); }
+    .stat-card .val { font-size: 26px; font-weight: 700; margin-top: 4px; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .card-head h2 { margin: 0; font-size: 16px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+    .badge {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .b-online { background: rgba(16,185,129,0.16); color: #34d399; }
+    .b-paused { background: rgba(245,158,11,0.16); color: #fbbf24; }
+    .b-degraded { background: rgba(139,92,246,0.18); color: #c4b5fd; }
+    .b-offline, .b-disabled { background: rgba(239,68,68,0.16); color: #f87171; }
+    .btn {
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 12px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn.warn { background: rgba(245,158,11,0.16); border-color: rgba(245,158,11,0.4); color: #fbbf24; }
+    .btn.ok { background: rgba(16,185,129,0.16); border-color: rgba(16,185,129,0.4); color: #34d399; }
+    .section { display: none; }
+    .section.active { display: block; }
+    .form-row { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+    .form-row label { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: var(--muted); min-width: 180px; }
+    input, textarea {
+      background: #0d1427;
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+    }
+    textarea { width: 100%; min-height: 280px; }
+    pre.cmd {
+      background: #090e1c;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+      font-size: 13px;
+      color: #a5f3fc;
+    }
+    .release-item {
+      border-left: 3px solid var(--primary);
+      padding: 12px 16px;
+      background: var(--panel-2);
+      border-radius: 0 10px 10px 0;
+      margin-bottom: 14px;
+    }
+    .release-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+    .release-head strong { font-size: 16px; }
+    .release-item ul { margin: 6px 0 0; padding-left: 20px; color: #cbd5e1; font-size: 13px; }
+    .release-item li { margin-bottom: 5px; }
+    .toast {
+      position: fixed;
+      right: 24px;
+      bottom: 24px;
+      background: #1e293b;
+      border: 1px solid var(--primary);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      display: none;
+      font-size: 13px;
+      z-index: 50;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>Hydra 监控探针管控中心</h1>
+      <span id="versionBadge" class="ver-pill" onclick="switchTab('changelog')">v0.1.0</span>
+    </div>
+    <nav>
+      <button class="tab-btn active" data-tab="nodes" onclick="switchTab('nodes')">探针节点</button>
+      <button class="tab-btn" data-tab="install" onclick="switchTab('install')">一键接入</button>
+      <button class="tab-btn" data-tab="config" onclick="switchTab('config')">配置与审计</button>
+      <button class="tab-btn" data-tab="changelog" onclick="switchTab('changelog')">版本记录</button>
+      <a id="grafanaTopLink" class="btn primary" href="http://127.0.0.1:3001/d/hydra-overview" target="_blank">打开 Grafana 大盘 ↗</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- Tab 1: 探针节点列表 -->
+    <section id="tab-nodes" class="section active">
+      <div class="stats">
+        <div class="stat-card"><div class="label">已纳管节点</div><div class="val" id="stTotal">0</div></div>
+        <div class="stat-card"><div class="label">在线运行中</div><div class="val" style="color:var(--green)" id="stOnline">0</div></div>
+        <div class="stat-card"><div class="label">已暂停 / 降级</div><div class="val" style="color:var(--amber)" id="stPaused">0</div></div>
+        <div class="stat-card"><div class="label">失联 / 本地禁用</div><div class="val" style="color:var(--red)" id="stOffline">0</div></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>探针实时状态（每 5 秒自动刷新）</h2>
+          <button class="btn" onclick="loadAgents()">立即刷新</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>主机 / Agent ID</th>
+              <th>IP / 平台</th>
+              <th>业务标签</th>
+              <th>状态</th>
+              <th>配置版本</th>
+              <th>探针自证 (CPU / 内存 / 丢弃)</th>
+              <th>最近心跳</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="agentsBody">
+            <tr><td colspan="8" style="color:var(--muted);text-align:center;">暂无已注册探针，请前往「一键接入」安装或启动本地 hydra-agent</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab 2: 一键接入向导 -->
+    <section id="tab-install" class="section">
+      <div class="card">
+        <div class="card-head"><h2>一键接入与安全卸载命令生成</h2></div>
+        <div class="form-row">
+          <label>业务系统 (biz)<input id="inBiz" value="order" oninput="renderInstallCmd()" /></label>
+          <label>环境 (env)<input id="inEnv" value="prod" oninput="renderInstallCmd()" /></label>
+          <label>配置分组 (group)<input id="inGroup" value="default" oninput="renderInstallCmd()" /></label>
+          <label>接入 Token<input id="inToken" value="hydra-dev-token" oninput="renderInstallCmd()" /></label>
+        </div>
+        <p style="font-size:13px;color:var(--muted);margin:8px 0;">Linux 服务器安装命令（自动配置 systemd 硬限流 CPU≤5%、内存≤128M、重启上限 5 次）：</p>
+        <pre id="installCmd" class="cmd"></pre>
+        <button class="btn primary" onclick="copyText('installCmd')">复制安装命令</button>
+
+        <p style="font-size:13px;color:var(--muted);margin:18px 0 8px;">一键彻底卸载命令（清理服务、二进制、配置与日志）：</p>
+        <pre id="uninstallCmd" class="cmd"></pre>
+        <button class="btn" onclick="copyText('uninstallCmd')">复制卸载命令</button>
+
+        <p style="font-size:13px;color:var(--muted);margin:18px 0 8px;">本地紧急停止开关（服务器负责人无需联系运维，立即停采）：</p>
+        <pre class="cmd">sudo touch /etc/hydra-agent/disable   # 立即停采
+sudo rm -f /etc/hydra-agent/disable   # 恢复采集</pre>
+      </div>
+    </section>
+
+    <!-- Tab 3: 采集配置热下发与审计 -->
+    <section id="tab-config" class="section">
+      <div class="card">
+        <div class="card-head">
+          <h2>默认分组 (default) 采集配置热下发</h2>
+          <div style="display:flex;gap:8px;">
+            <button class="btn" onclick="loadConfig()">重新加载</button>
+            <button class="btn primary" onclick="saveConfig()">保存并热下发</button>
+          </div>
+        </div>
+        <p style="font-size:12px;color:var(--muted);margin-top:0;">安全护栏：采集周期强制 ≥ 15 秒，单插件超时 ≤ 10 秒。保存后版本号自动递增，探针下一次心跳自动热重载，无需重启进程。</p>
+        <textarea id="configEditor"></textarea>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>管控变更审计日志</h2>
+          <button class="btn" onclick="loadAudits()">刷新审计</button>
+        </div>
+        <table>
+          <thead><tr><th>ID</th><th>时间</th><th>操作人</th><th>动作</th><th>目标</th><th>详情</th></tr></thead>
+          <tbody id="auditBody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab 4: 版本记录 (Changelog) -->
+    <section id="tab-changelog" class="section">
+      <div class="card">
+        <div class="card-head">
+          <h2>Hydra 版本记录 (Release History)</h2>
+          <span id="changelogCurrent" class="badge b-online">当前版本: v0.1.0</span>
+        </div>
+        <div id="changelogList"></div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let meta = { version: "v0.1.0", grafana_url: "http://127.0.0.1:3001", token_hint: "hydra-dev-token" };
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 2600);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+      document.querySelectorAll(".section").forEach(s => s.classList.toggle("active", s.id === "tab-" + tab));
+      if (tab === "config") { loadConfig(); loadAudits(); }
+      if (tab === "changelog") { loadChangelog(); }
+    }
+
+    async function loadMeta() {
+      meta = await fetch("/api/meta").then(r => r.json());
+      document.getElementById("versionBadge").textContent = meta.version;
+      document.getElementById("changelogCurrent").textContent = "当前版本: " + meta.version;
+      document.getElementById("grafanaTopLink").href = meta.grafana_url + "/d/hydra-overview";
+      if (meta.token_hint) document.getElementById("inToken").value = meta.token_hint;
+      renderInstallCmd();
+    }
+
+    async function loadAgents() {
+      const data = await fetch("/api/agents").then(r => r.json());
+      const agents = data.agents || [];
+      document.getElementById("stTotal").textContent = agents.length;
+      document.getElementById("stOnline").textContent = agents.filter(a => a.status === "online").length;
+      document.getElementById("stPaused").textContent = agents.filter(a => a.status === "paused" || a.status === "degraded").length;
+      document.getElementById("stOffline").textContent = agents.filter(a => a.status === "offline" || a.status === "disabled").length;
+
+      const body = document.getElementById("agentsBody");
+      if (!agents.length) {
+        body.innerHTML = '<tr><td colspan="8" style="color:var(--muted);text-align:center;">暂无已注册探针</td></tr>';
+        return;
+      }
+      const statusMap = {
+        online: ["在线", "b-online"],
+        paused: ["已暂停", "b-paused"],
+        degraded: ["已降级", "b-degraded"],
+        offline: ["失联", "b-offline"],
+        disabled: ["本地停采", "b-disabled"]
+      };
+      body.innerHTML = agents.map(a => {
+        const [stText, stCls] = statusMap[a.status] || [a.status, "b-offline"];
+        const tags = Object.entries(a.tags || {}).map(([k, v]) => `${k}:${v}`).join(", ");
+        const hb = a.last_heartbeat ? new Date(a.last_heartbeat).toLocaleTimeString() : "-";
+        const isPaused = a.desired_state === "paused";
+        const actionBtn = isPaused
+          ? `<button class="btn ok" onclick="toggleAgent('${a.agent_id}','resume')">恢复采集</button>`
+          : `<button class="btn warn" onclick="toggleAgent('${a.agent_id}','pause')">暂停采集</button>`;
+        const grafanaHref = `${meta.grafana_url}/d/hydra-overview?var-host=${encodeURIComponent(a.hostname)}`;
+        return `
+          <tr>
+            <td><strong>${a.hostname}</strong><br><span style="color:var(--muted);font-size:11px;">${a.agent_id} (${a.version})</span></td>
+            <td>${a.ip}<br><span style="color:var(--muted);font-size:11px;">${a.os}/${a.arch}</span></td>
+            <td>${tags || "-"}</td>
+            <td><span class="badge ${stCls}">${stText}</span></td>
+            <td>v${a.config_version}</td>
+            <td>CPU ${(a.self_cpu_percent || 0).toFixed(2)}% / ${(a.self_mem_mb || 0).toFixed(1)} MB / 丢弃 ${a.dropped_samples || 0}</td>
+            <td>${hb}</td>
+            <td style="display:flex;gap:6px;">
+              ${actionBtn}
+              <a class="btn" href="${grafanaHref}" target="_blank">监控 ↗</a>
+            </td>
+          </tr>`;
+      }).join("");
+    }
+
+    async function toggleAgent(id, action) {
+      await fetch(`/api/agents/${encodeURIComponent(id)}/${action}`, { method: "POST" });
+      showToast(action === "pause" ? "已下发暂停指令，探针下一次心跳生效" : "已下发恢复指令");
+      loadAgents();
+    }
+
+    async function loadConfig() {
+      const cfg = await fetch("/api/configs/default").then(r => r.json());
+      document.getElementById("configEditor").value = JSON.stringify(cfg, null, 2);
+    }
+
+    async function saveConfig() {
+      try {
+        const parsed = JSON.parse(document.getElementById("configEditor").value);
+        const res = await fetch("/api/configs/default", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(parsed)
+        }).then(r => r.json());
+        document.getElementById("configEditor").value = JSON.stringify(res, null, 2);
+        showToast("配置已保存并递增至 v" + res.version + "，探针将自动热重载");
+        loadAudits();
+      } catch (e) {
+        showToast("JSON 格式错误: " + e.message);
+      }
+    }
+
+    async function loadAudits() {
+      const data = await fetch("/api/audit").then(r => r.json());
+      const rows = data.audits || [];
+      document.getElementById("auditBody").innerHTML = rows.map(r => `
+        <tr>
+          <td>#${r.id}</td>
+          <td>${new Date(r.timestamp).toLocaleString()}</td>
+          <td>${r.operator}</td>
+          <td><code>${r.action}</code></td>
+          <td>${r.target}</td>
+          <td>${r.detail}</td>
+        </tr>`).join("") || '<tr><td colspan="6" style="color:var(--muted);text-align:center;">暂无审计记录</td></tr>';
+    }
+
+    async function loadChangelog() {
+      const data = await fetch("/api/changelog").then(r => r.json());
+      const list = data.releases || [];
+      document.getElementById("changelogList").innerHTML = list.map(r => `
+        <div class="release-item">
+          <div class="release-head">
+            <strong>${r.version}</strong>
+            <span class="badge b-online">${r.type.toUpperCase()}</span>
+            <span style="color:var(--muted);font-size:13px;">${r.date} · ${r.title}</span>
+          </div>
+          <ul>${(r.highlights || []).map(h => `<li>${h}</li>`).join("")}</ul>
+        </div>`).join("");
+    }
+
+    function renderInstallCmd() {
+      const biz = document.getElementById("inBiz").value || "demo";
+      const env = document.getElementById("inEnv").value || "prod";
+      const group = document.getElementById("inGroup").value || "default";
+      const token = document.getElementById("inToken").value || "hydra-dev-token";
+      const origin = location.origin;
+      document.getElementById("installCmd").textContent =
+        `sudo bash deploy/scripts/install.sh --manager "${origin}" --remote-write "http://<VM_IP>:8428/api/v1/write" --token "${token}" --biz "${biz}" --env "${env}" --group "${group}"`;
+      document.getElementById("uninstallCmd").textContent =
+        `sudo bash deploy/scripts/uninstall.sh`;
+    }
+
+    function copyText(id) {
+      navigator.clipboard.writeText(document.getElementById(id).textContent);
+      showToast("已复制到剪贴板");
+    }
+
+    loadMeta();
+    loadAgents();
+    loadChangelog();
+    setInterval(loadAgents, 5000);
+  </script>
+</body>
+</html>
